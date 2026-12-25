@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import io from "socket.io-client";
 import Editor from "@monaco-editor/react";
 import axios from "axios";
 
-const socket = io("http://localhost:5000");
+const API_BASE = import.meta.env.VITE_API_URL || "";
+const socket = io(API_BASE || undefined);
 
+const formatName = (name) => (name.length > 8 ? `${name.slice(0, 8)}...` : name);
 
 const App = () => {
   const [joined, setJoined] = useState(false);
@@ -17,10 +19,12 @@ const App = () => {
   const [users, setUsers] = useState([]);
   const [typing, setTyping] = useState("");
   const [output, setOutput] = useState("");
+  const typingTimeoutRef = useRef(null);
+  const copyTimeoutRef = useRef(null);
 
   useEffect(() => {
-    socket.on("userJoined", (users) => {
-      setUsers(users);
+    socket.on("userJoined", (usersList) => {
+      setUsers(usersList);
     });
 
     socket.on("codeUpdate", (newCode) => {
@@ -28,8 +32,11 @@ const App = () => {
     });
 
     socket.on("userTyping", (user) => {
-      setTyping(`${user.slice(0, 8)}... is Typing`);
-      setTimeout(() => setTyping(""), 2000);
+      setTyping(`${formatName(user)} is Typing`);
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      typingTimeoutRef.current = setTimeout(() => setTyping(""), 2000);
     });
 
     socket.on("languageUpdate", (newLanguage) => {
@@ -41,6 +48,8 @@ const App = () => {
       socket.off("codeUpdate");
       socket.off("userTyping");
       socket.off("languageUpdate");
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
     };
   }, []);
 
@@ -56,9 +65,14 @@ const App = () => {
     };
   }, []);
 
-  const joinRoom = () => {
-    if (roomId && userName) {
-      socket.emit("join", { roomId, userName });
+  const joinRoom = (e) => {
+    if (e) e.preventDefault();
+    const trimmedRoomId = roomId.trim();
+    const trimmedUserName = userName.trim();
+    if (trimmedRoomId && trimmedUserName) {
+      setRoomId(trimmedRoomId);
+      setUserName(trimmedUserName);
+      socket.emit("join", { roomId: trimmedRoomId, userName: trimmedUserName });
       setJoined(true);
     }
   };
@@ -71,17 +85,26 @@ const App = () => {
     setCode("// start code here");
     setLanguage("javascript");
     setOutput("");
+    setTyping("");
   };
 
-  const copyRoomId = () => {
-    navigator.clipboard.writeText(roomId);
-    setCopySuccess("Copied!");
-    setTimeout(() => setCopySuccess(""), 2000);
+  const copyRoomId = async () => {
+    try {
+      await navigator.clipboard.writeText(roomId);
+      setCopySuccess("Copied!");
+    } catch {
+      setCopySuccess("Failed to copy");
+    }
+    if (copyTimeoutRef.current) {
+      clearTimeout(copyTimeoutRef.current);
+    }
+    copyTimeoutRef.current = setTimeout(() => setCopySuccess(""), 2000);
   };
 
   const handleCodeChange = (newCode) => {
-    setCode(newCode);
-    socket.emit("codeChange", { roomId, code: newCode });
+    const value = newCode ?? "";
+    setCode(value);
+    socket.emit("codeChange", { roomId, code: value });
     socket.emit("typing", { roomId, userName });
   };
 
@@ -94,20 +117,20 @@ const App = () => {
   const handleRunCode = async () => {
     try {
       setOutput("Running...");
-      const resp = await axios.post("http://localhost:5000/run-code", {
+      const resp = await axios.post(`${API_BASE}/run-code`, {
         language,
         code,
       });
       setOutput(resp.data.output || "No output");
-    } catch (e) {
-      setOutput("Error running code");
+    } catch (error) {
+      setOutput(error?.response?.data?.error || "Error running code");
     }
   };
 
   if (!joined) {
     return (
       <div className="join-container">
-        <div className="join-form">
+        <form className="join-form" onSubmit={joinRoom}>
           <h1>Join Code Room</h1>
           <input
             type="text"
@@ -121,8 +144,8 @@ const App = () => {
             value={userName}
             onChange={(e) => setUserName(e.target.value)}
           />
-          <button onClick={joinRoom}>Join Room</button>
-        </div>
+          <button type="submit">Join Room</button>
+        </form>
       </div>
     );
   }
@@ -140,7 +163,7 @@ const App = () => {
         <h3>Users in Room:</h3>
         <ul>
           {users.map((user, index) => (
-            <li key={index}>{user.slice(0, 8)}...</li>
+            <li key={`${user}-${index}`}>{formatName(user)}</li>
           ))}
         </ul>
         <p className="typing-indicator">{typing}</p>
@@ -162,7 +185,6 @@ const App = () => {
       <div className="editor-wrapper">
         <Editor
           height={"70vh"}
-          defaultLanguage={language}
           language={language}
           value={code}
           onChange={handleCodeChange}
@@ -172,15 +194,10 @@ const App = () => {
             fontSize: 14,
           }}
         />
-        {/* <button className="run-button" onClick={handleRunCode} style={{ padding: '0.7rem 1.5rem', fontSize: '1.1rem', borderRadius: '3px', background: 'linear-gradient(90deg, #232526 0%, #414345 100%)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, transition: 'background 0.3s, transform 0.2s'}}>
-          Run Code
+        <button className="run-button" onClick={handleRunCode}>
+          Run
         </button>
-        <pre className="output-box" style={{marginTop: '1.5rem', background: '#181c2b', color: '#e0e6f7', padding: '1rem', borderRadius: '8px', minHeight: '80px', fontSize: '1rem', overflowX: 'auto'}}>{output}</pre> */}
-      <button className="run-button" onClick={handleRunCode}>
-  Run
-</button>
-<pre className="output-box">{output}</pre>
-
+        <pre className="output-box">{output}</pre>
       </div>
     </div>
   );
