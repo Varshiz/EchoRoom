@@ -5,7 +5,7 @@
 }
 
 body {
-  font-family: "Roboto", "sans-serif";
+  font-family: "Roboto", sans-serif;
   background: linear-gradient(135deg, #181c2b 0%, #232946 100%);
   color: #e0e6f7;
 }
@@ -35,24 +35,18 @@ body {
 }
 
 .join-form h1 {
-  margin-bottom: 2.5rem; /* mb-10 */
-  font-size: 2.1rem; /* text-8xl */
-  font-weight: 600; /* font-semibold */
-  text-align: center; /* text-center */
-  line-height: 1.0; /* leading-none */
-  white-space: pre-wrap; /* whitespace-pre-wrap */
-  pointer-events: none; /* pointer-events-none */
-  background: linear-gradient(to bottom, #000, rgba(209, 213, 219, 0.8)); /* from-black to-gray-300/80 */
-  -webkit-background-clip: text; /* bg-clip-text */
-  -webkit-text-fill-color: transparent; /* text-transparent */
+  margin-bottom: 2.2rem;
+  font-size: 2.1rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+  white-space: pre-wrap;
+  pointer-events: none;
+  background-image: linear-gradient(to bottom, #ffffff, rgba(209, 213, 219, 0.85));
+  -webkit-background-clip: text;
   background-clip: text;
-  text-fill-color: transparent;
-}
-
-@media (prefers-color-scheme: dark) {
-  .join-form h1 {
-    background: linear-gradient(to bottom, #fff, rgba(15, 23, 42, 0.1)); /* dark:from-white dark:to-slate-900/10 */
-  }
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
 .join-form input {
